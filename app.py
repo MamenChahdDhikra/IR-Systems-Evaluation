@@ -103,7 +103,12 @@ if gain is not None:
     gain = gain.rename(columns={gain.columns[0]: "model"})
 if gain_matrix is not None:
     gain_matrix = gain_matrix.rename(columns={gain_matrix.columns[0]: "model"})
-ltr = load_csv("ltr_summary.csv")
+
+
+ltr_sum = load_csv("ltr/summary.csv")             # 12 models + column uses_test_qrels
+ltr_coef = load_csv("ltr/coefficients.csv")       # logistic regression weights per fold
+ltr_folds = load_csv("ltr/folds.csv")             # train / test queries of each fold
+ltr_pr_i = load_csv("ltr/pr_interpolated.csv")    # interpolated mean curve of the LTR
 
 # Sidebar
 st.sidebar.title("Settings")
@@ -176,16 +181,6 @@ with tab_metrics:
             metric = st.selectbox("Metric to plot", num_cols)
             st.bar_chart(m_mean.set_index("model")[metric])
 
-    with st.expander("Gain % (queries I1 to I10, nDCG@20)", expanded=False):
-        if gain is None:
-            not_ready("metrics/gain_vs_baseline_Q1_Q10.csv")
-        else:
-            st.dataframe(gain, use_container_width=True, hide_index=True)
-            st.caption("Baseline: VSM. A gain of 5% or more is considered a real improvement.")
-        if gain_matrix is not None:
-            st.markdown("**Gain % between all models** (row model compared to column model)")
-            st.dataframe(gain_matrix, use_container_width=True, hide_index=True)
-
     with st.expander("Metrics per query", expanded=False):
         if m_query is None:
             not_ready("metrics/per_query.csv")
@@ -199,6 +194,16 @@ with tab_metrics:
             st.dataframe(sub, use_container_width=True, hide_index=True)
             st.download_button("Download as CSV", sub.to_csv(index=False).encode("utf-8"),
                                file_name="metrics_selection.csv", mime="text/csv")
+
+    with st.expander("Gain % (queries I1 to I10, nDCG@20)", expanded=False):
+        if gain is None:
+            not_ready("metrics/gain_vs_baseline_Q1_Q10.csv")
+        else:
+            st.dataframe(gain, use_container_width=True, hide_index=True)
+            st.caption("Baseline: VSM. A gain of 5% or more is considered a real improvement.")
+        if gain_matrix is not None:
+            st.markdown("**Gain % between all models** (row model compared to column model)")
+            st.dataframe(gain_matrix, use_container_width=True, hide_index=True)
 
 
 # ---------------- Curves ----------------
@@ -298,11 +303,23 @@ with tab_curves:
 
 # ---------------- LTR ----------------
 with tab_ltr:
-    with st.expander("Protocol", expanded=True):
-        st.write("Features, learning model and per-query cross-validation "
-                 "(to be completed by the person in charge of LTR).")
-    with st.expander("Comparison with the best base model", expanded=True):
-        if ltr is None:
-            not_ready("ltr_summary.csv")
+    best = None
+    if ltr_sum is not None and "LTR" in set(ltr_sum["model"]):
+        base = ltr_sum[(ltr_sum["model"] != "LTR") & (~ltr_sum["uses_test_qrels"].astype(bool))]
+        best = base.sort_values("MAP", ascending=False).iloc[0]["model"]
+
+    with st.expander("Learned weights", expanded=False):
+        if ltr_coef is None:
+            not_ready("ltr/coefficients.csv")
         else:
-            st.dataframe(ltr, use_container_width=True, hide_index=True)
+            w = ltr_coef.drop(columns=["fold", "intercept"]).mean().sort_values()
+            st.bar_chart(w)
+            st.caption("Mean logistic regression coefficient over the 5 folds. Features are "
+                       "normalised, so the weights are comparable. A larger positive weight means "
+                       "the model's score pushes the document up in the LTR ranking.")
+
+    with st.expander("Cross-validation folds", expanded=False):
+        if ltr_folds is None:
+            not_ready("ltr/folds.csv")
+        else:
+            st.dataframe(ltr_folds, use_container_width=True, hide_index=True)

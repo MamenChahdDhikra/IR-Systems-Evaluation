@@ -33,7 +33,7 @@ BASELINE = "VSM"
 
 MODEL_ORDER = ["VSM", "LSI", "BIR_Classic_NoLearning", "BIR_Classic_Learning",
                "BIR_Extended_NoLearning", "BIR_Extended_Learning", "BM25",
-               "LM_MLE", "LM_Laplace", "LM_JelinekMercer", "LM_Dirichlet"]
+               "LM_MLE", "LM_Laplace", "LM_JelinekMercer", "LM_Dirichlet","LTR"]
 # Modèles dont les poids sont appris avec les jugements utilisés pour évaluer
 USES_QRELS = {"BIR_Classic_Learning", "BIR_Extended_Learning"}
 
